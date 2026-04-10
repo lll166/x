@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>X 模拟器🌙月海版🌊</title>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <style>
+        :root {
+            --x-bg: #000000;
+            --x-text: #e7e9ea;
+            --x-gray: #71767b;
+            --x-border: #333639;
+            --x-blue: #1d9bf0;
+            --panel-bg: #ffffff;
+            --panel-text: #1f2937;
+            --phone-radius: 50px;
+            --phone-frame-color: #333;
+        }
+
+        .light-theme {
+            --x-bg: #ffffff;
+            --x-text: #0f1419;
+            --x-gray: #536471;
+            --x-border: #eff3f4;
+            --phone-frame-color: #e1e8ed;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #1c2732;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+               .editor-panel {
+            width: 400px;
+            background: var(--panel-bg);
+            color: var(--panel-text);
+            padding: 20px;
+            overflow-y: auto;
+            box-shadow: 2px 0 15px rgba(0,0,0,0.5);
+            z-index: 100;
+        }
+
+        .editor-panel h2 { margin: 0 0 15px 0; font-size: 1.2rem; border-bottom: 2px solid #eee; padding-bottom: 10px; color: #000; }
+        .section-title { font-size: 0.75rem; text-transform: uppercase; color: #1d9bf0; margin: 18px 0 8px; font-weight: bold; letter-spacing: 1px; }
+
+        .input-group { margin-bottom: 10px; }
+        .input-group label { display: block; margin-bottom: 4px; font-size: 0.8rem; font-weight: 600; }
+        .input-group input, .input-group textarea, .input-group select {
+            width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 13px;
+        }
+        
+        .flex-row { display: flex; gap: 8px; flex-wrap: wrap; }
+        .flex-row .input-group { flex: 1; min-width: 120px; }
+        .flex-row > input, .flex-row > select { flex: 1; min-width: 60px; box-sizing: border-box; }
+
+        /* 推文列表管理 */
+        .tweet-list {
+            border: 1px solid #eee;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+        .tweet-item {
+            background: #f9fafb;
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            cursor: move;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 12px;
+        }
+        .tweet-item.active { border-left: 4px solid #1d9bf0; background: #eff6ff; }
+        .tweet-item:last-child { border-bottom: none; }
+        
+        .btn-add {
+            background: #000; color: white; border: none; padding: 8px; width: 100%;
+            border-radius: 6px; cursor: pointer; margin-top: 5px; font-weight: bold;
+        }
+
+        .btn-export {
+            width: 100%; padding: 12px; background: #1d9bf0; color: white; border: none;
+            border-radius: 25px; font-weight: bold; cursor: pointer; margin-top: 15px; font-size: 15px; transition: 0.3s;
+        }
+
+             .preview-area {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle, #2c3e50 0%, #000000 100%);
+            overflow: auto;
+            padding: 40px;
+        }
+
+        .phone-wrapper {
+            background: var(--x-bg);
+            border-radius: var(--phone-radius);
+            padding: 12px;
+            border: 8px solid var(--phone-frame-color);
+            box-shadow: 0 30px 60px rgba(0,0,0,0.8);
+            position: relative;
+            display: none;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            box-sizing: border-box;
+        }
+
+        .dynamic-island {
+            width: 110px; height: 32px;
+            background: #000;
+            border-radius: 20px;
+            position: absolute;
+            top: 15px; left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .status-bar {
+            height: 50px;
+            padding: 0 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--x-text);
+            background-color: var(--x-bg);
+            position: sticky; top: 0; z-index: 90;
+        }
+
+        #phoneInner {
+            overflow-y: auto;
+            height: calc(100% - 50px);
+            scrollbar-width: none;
+        }
+        #phoneInner::-webkit-scrollbar { display: none; }
+
+        .tweet-card {
+            background-color: var(--x-bg);
+            color: var(--x-text);
+            width: 550px;
+            padding: 15px;
+            border-bottom: 1px solid var(--x-border);
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .is-mobile .phone-wrapper { display: block; }
+        .is-mobile .tweet-card { width: 100%; border-left: none; border-right: none; }
+
+        /* --- 全新贴文排版 (支持串推连线) --- */
+        .tweet-layout { display: flex; align-items: stretch; gap: 12px; }
+        .left-col { display: flex; flex-direction: column; align-items: center; width: 48px; flex-shrink: 0; position: relative; }
+        .right-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        
+        .avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; background: #333; flex-shrink: 0; position: relative; z-index: 2; }
+        
+        /* 串推连接线 */
+        .thread-line { width: 2px; background: var(--x-border); flex-grow: 1; margin-top: 6px; margin-bottom: -30px; z-index: 1; }
+        
+        .user-meta { min-width: 0; margin-bottom: 2px; }
+        .name-row { display: flex; align-items: center; gap: 4px; font-weight: 800; font-size: 15px; }
+        .verified-icon { width: 18px; height: 18px; fill: var(--x-blue); flex-shrink: 0; }
+        .handle { color: var(--x-gray); font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
+
+        .replying-to { color: var(--x-gray); font-size: 15px; margin-top: 2px; }
+        .replying-to a { color: var(--x-blue); text-decoration: none; }
+
+        .content { margin-top: 6px; font-size: 16px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; }
+        .post-time { margin-top: 15px; color: var(--x-gray); font-size: 14px; padding-bottom: 15px; }
+        .stats { display: flex; flex-wrap: wrap; gap: 15px; padding: 15px 0; border-top: 1px solid var(--x-border); font-size: 14px; color: var(--x-gray); }
+        .stats b { color: var(--x-text); }
+
+        .dragging { opacity: 0.5; background: #e0e0e0; }
+
+              @media (max-width: 768px) {
+            body {
+                display: block; 
+                height: auto;
+                overflow-y: auto;
+            }
+            .editor-panel {
+                width: 100%;
+                height: auto;
+                max-height: none;
+                box-sizing: border-box;
+                border-bottom: 2px solid #ccc;
+                position: relative;
+                z-index: 10;
+            }
+            .preview-area {
+                width: 100%;
+                min-height: 100vh;
+                padding: 20px 10px;
+                box-sizing: border-box;
+                align-items: flex-start; 
+                overflow: visible;
+            }
+            .phone-wrapper {
+                max-width: 100%; 
+                box-sizing: border-box;
+            }
+            .tweet-card {
+                width: 100% !important; 
+                box-sizing: border-box;
+            }
+            .btn-add, .btn-export {
+                padding: 15px; 
+                font-size: 16px;
+            }
+            .dynamic-island {
+                transform: translateX(-50%) scale(0.9); 
+            }
+        }
+    </style>
+</head>
+<body class="dark-theme">
+
+    <div class="editor-panel">
+        <h2>X 模拟器🌙月海版🌊</h2>
+        
+        <div class="section-title">全局设置</div>
+        <div class="flex-row">
+            <div class="input-group">
+                <label>主题模式</label>
+                <select id="themeSelect">
+                    <option value="light">浅色模式</option>
+                    <option value="dark">深色模式</option>
+                </select>
+            </div>
+            <div class="input-group">
+                <label>外框圆角 (px)</label>
+                <input type="number" id="borderRadiusInput" value="50">
+            </div>
+        </div>
+
+        <div class="section-title">手机模拟激活</div>
+        <div class="input-group">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                <input type="checkbox" id="mobileToggle" checked> 
+            </label>
+        </div>
+        <div class="flex-row">
+            <div class="input-group"><label>宽度</label><input type="number" id="pWidth" value="414"></div>
+            <div class="input-group"><label>高度</label><input type="number" id="pHeight" value="844"></div>
+        </div>
+        <div class="input-group"><label>状态栏时间</label><input type="text" id="statusTimeInput" value="40:99"></div>
+
+        <div class="section-title">推文列表 (点击选择/拖拽排序)</div>
+        <div id="tweetList" class="tweet-list"></div>
+        <div class="flex-row">
+            <button class="btn-add" onclick="addNewTweet(false)">+ 独立新帖</button>
+            <button class="btn-add" onclick="addNewTweet(true)">+ 回复上一条</button>
+        </div>
+
+        <div id="activeEditor" style="background: #f3f4f6; padding: 10px; border-radius: 8px; margin-top: 15px;">
+            <div class="section-title" style="margin-top:0">编辑选中推文</div>
+            
+            <div class="flex-row">
+                <div class="input-group">
+                    <label>帖子类型</label>
+                    <select id="editIsReply">
+                        <option value="false">单独发帖</option>
+                        <option value="true">评论上一条</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>更换头像</label>
+                    <input type="file" id="avatarInput">
+                </div>
+            </div>
+            
+            <div class="flex-row">
+                <div class="input-group"><label>显示名称</label><input type="text" id="editName"></div>
+                <div class="input-group"><label>蓝标</label>
+                    <select id="verifySelect"><option value="yes">是</option><option value="no">否</option></select>
+                </div>
+            </div>
+            <div class="input-group"><label>用户名 (@)</label><input type="text" id="editHandle"></div>
+            
+            <div class="input-group"><label>正文内容</label><textarea id="editContent" rows="3"></textarea></div>
+            <div class="input-group"><label>发布时间</label><input type="datetime-local" id="editTime"></div>
+            
+            <div class="input-group"><label>互动数据 (转发/喜欢/书签/查看)</label>
+                <div class="flex-row">
+                    <input type="text" id="editRT" placeholder="RT">
+                    <input type="text" id="editLike" placeholder="Like">
+                    <input type="text" id="editBook" placeholder="Book">
+                    <input type="text" id="editView" placeholder="View">
+                </div>
+            </div>
+            <button class="btn-add" style="background: #ef4444;" onclick="deleteActiveTweet()">删除此推文</button>
+        </div>
+
+        <button class="btn-export" onclick="exportImage()">导出图片</button>
+    </div>
+
+    <div class="preview-area" id="previewArea">
+        <div class="phone-wrapper" id="phoneWrapper">
+            <div class="dynamic-island"></div>
+            <div class="status-bar" id="statusBar">
+                <span id="sbTimeText">40:99</span>
+                <span>📶 🔋</span>
+            </div>
+            <div id="phoneInner"></div> 
+        </div>
+        <div id="desktopContainer" style="display: none;"></div>
+    </div>
+
+    <script>
+        function getNowString() {
+            const now = new Date();
+            now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+            return now.toISOString().slice(0, 16);
+        }
+
+        function formatXTime(val) {
+            if(!val) return "";
+            const d = new Date(val);
+            const hours = d.getHours();
+            const ampm = hours >= 12 ? '下午' : '上午';
+            const displayHours = hours % 12 || 12;
+            const minutes = d.getMinutes().toString().padStart(2, '0');
+            return `${ampm}${displayHours}:${minutes} · ${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+        }
+
+        // --- 数据模型 ---
+        let tweets = [
+            {
+                id: Date.now(),
+                isReply: false,
+                name: "🌙🌊",
+                handle: "eitaku",
+                content: "请随意发挥✨",
+                avatar: "https://img.heliar.top/file/1775577116923_3-27_压扁番茄.png",
+                verified: "yes",
+                time: getNowString(),
+                rt: "1.2k", like: "8.5k", book: "420", view: "100k"
+            }
+        ];
+        let activeId = tweets[0].id;
+
+        const dom = {
+            list: document.getElementById('tweetList'),
+            inner: document.getElementById('phoneInner'),
+            mobile: document.getElementById('mobileToggle'),
+            theme: document.getElementById('themeSelect'),
+            radius: document.getElementById('borderRadiusInput'),
+            frame: document.getElementById('phoneWrapper'),
+            desktop: document.getElementById('desktopContainer')
+        };
+
+        function render() {
+            document.body.className = dom.theme.value + '-theme';
+            if(dom.mobile.checked) {
+                document.body.classList.add('is-mobile');
+                dom.frame.style.width = document.getElementById('pWidth').value + 'px';
+                dom.frame.style.height = document.getElementById('pHeight').value + 'px';
+                dom.frame.style.setProperty('--phone-radius', dom.radius.value + 'px');
+                document.getElementById('sbTimeText').innerText = document.getElementById('statusTimeInput').value;
+            } else {
+                document.body.classList.remove('is-mobile');
+            }
+
+            
+            dom.list.innerHTML = '';
+            tweets.forEach((t, index) => {
+                const isReply = t.isReply && index > 0;
+                const item = document.createElement('div');
+                item.className = `tweet-item ${t.id === activeId ? 'active' : ''}`;
+                item.draggable = true;
+                item.dataset.id = t.id;
+                
+                const prefixHtml = isReply ? `<span style="color:#1d9bf0; font-weight:bold; margin-right:4px;">↳</span>` : '';
+                const styleIndent = isReply ? `margin-left: 12px;` : '';
+                
+                item.innerHTML = `<span style="${styleIndent}">${prefixHtml}${index + 1}. ${t.name} (@${t.handle})</span>`;
+                item.onclick = () => { activeId = t.id; updateEditor(); render(); };
+                
+                item.addEventListener('dragstart', () => item.classList.add('dragging'));
+                item.addEventListener('dragend', () => item.classList.remove('dragging'));
+                dom.list.appendChild(item);
+            });
+
+            const container = dom.mobile.checked ? dom.inner : dom.desktop;
+            if(!dom.mobile.checked) {
+                dom.desktop.style.display = 'block';
+                dom.frame.style.display = 'none';
+            } else {
+                dom.desktop.style.display = 'none';
+                dom.frame.style.display = 'block';
+            }
+
+            // 渲染右侧预览区
+            container.innerHTML = '';
+            tweets.forEach((t, index) => {
+                const isReply = t.isReply && index > 0;
+                const prevTweet = index > 0 ? tweets[index - 1] : null;
+                const hasReplyBelow = index < tweets.length - 1 && tweets[index + 1].isReply;
+
+                const card = document.createElement('div');
+                card.className = `tweet-card ${dom.theme.value === 'light' ? 'light-theme' : ''}`;
+                
+                if (hasReplyBelow) {
+                    card.style.borderBottom = 'none';
+                }
+
+                let replyingToHtml = '';
+                if (isReply && prevTweet) {
+                    replyingToHtml = `<div class="replying-to">回复 <a href="#">@${prevTweet.handle}</a></div>`;
+                }
+
+                card.innerHTML = `
+                    <div class="tweet-layout">
+                        <div class="left-col">
+                            <img class="avatar" src="${t.avatar}">
+                            ${hasReplyBelow ? '<div class="thread-line"></div>' : ''}
+                        </div>
+                        <div class="right-col">
+                            <div class="user-meta">
+                                <div class="name-row">
+                                    <span>${t.name}</span>
+                                    ${t.verified === 'yes' ? '<svg class="verified-icon" viewBox="0 0 24 24"><path d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.97-.81-4.01s-2.62-1.27-4.01-.81c-.67-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.97-.2-4.01.81s-1.27 2.62-.81 4.01c-1.31.67-2.19 1.91-2.19 3.34s.88 2.67 2.19 3.33c-.46 1.4-.2 2.97.81 4.01s2.62 1.27 4.01.81c.67 1.31 1.91 2.19 3.34 2.19s2.67-.88 3.33-2.19c1.4.46 2.97.2 4.01-.81s1.27-2.62.81-4.01c1.31-.66 2.19-1.9 2.19-3.33zM9.99 17L5.57 12.58l1.41-1.41 3.01 3.01 7.01-7.01 1.41 1.41L9.99 17z"></path></svg>' : ''}
+                                </div>
+                                <div class="handle">@${t.handle}</div>
+                            </div>
+                            ${replyingToHtml}
+                            <div class="content">${t.content}</div>
+                            <div class="post-time">${formatXTime(t.time)}</div>
+                            <div class="stats">
+                                <span><b>${t.rt}</b> 转发</span>
+                                <span><b>${t.like}</b> 喜欢</span>
+                                <span><b>${t.book}</b> 书签</span>
+                                <span><b>${t.view}</b> 查看</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function updateEditor() {
+            const t = tweets.find(x => x.id === activeId);
+            if(!t) return;
+            document.getElementById('editIsReply').value = t.isReply ? "true" : "false";
+            document.getElementById('editName').value = t.name;
+            document.getElementById('editHandle').value = t.handle;
+            document.getElementById('editContent').value = t.content;
+            document.getElementById('editRT').value = t.rt;
+            document.getElementById('editLike').value = t.like;
+            document.getElementById('editBook').value = t.book;
+            document.getElementById('editView').value = t.view;
+            document.getElementById('verifySelect').value = t.verified;
+            document.getElementById('editTime').value = t.time;
+        }
+
+        function syncData() {
+            const t = tweets.find(x => x.id === activeId);
+            if(!t) return;
+            t.isReply = document.getElementById('editIsReply').value === "true";
+            t.name = document.getElementById('editName').value;
+            t.handle = document.getElementById('editHandle').value;
+            t.content = document.getElementById('editContent').value;
+            t.rt = document.getElementById('editRT').value;
+            t.like = document.getElementById('editLike').value;
+            t.book = document.getElementById('editBook').value;
+            t.view = document.getElementById('editView').value;
+            t.verified = document.getElementById('verifySelect').value;
+            t.time = document.getElementById('editTime').value;
+            render();
+        }
+
+        function addNewTweet(isReply = false) {
+            const newT = {
+                id: Date.now() + Math.random(), 
+                isReply: isReply,
+                name: "新用户",
+                handle: "username",
+                content: "新推文内容...",
+                avatar: "https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png",
+                verified: "no",
+                time: getNowString(),
+                rt: "0", like: "0", book: "0", view: "0"
+            };
+            tweets.push(newT);
+            activeId = newT.id;
+            updateEditor();
+            render();
+        }
+
+        function deleteActiveTweet() {
+            if(tweets.length <= 1) return alert("至少保留一条推文");
+            tweets = tweets.filter(t => t.id !== activeId);
+            activeId = tweets[0].id;
+            updateEditor();
+            render();
+        }
+
+        function exportImage() {
+            const target = dom.mobile.checked ? dom.frame : dom.desktop;
+            html2canvas(target, {
+                backgroundColor: dom.theme.value === 'light' ? '#ffffff' : '#000000',
+                scale: 2,
+                useCORS: true,
+                scrollY: 0, // 移动端生成图片时防止受到滑动距离影响
+                borderRadius: dom.mobile.checked ? parseInt(dom.radius.value) : 0
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = `X-Simulator-${Date.now()}.png`;
+                link.href = canvas.toDataURL();
+                link.click();
+            });
+        }
+
+        document.querySelectorAll('#activeEditor input, #activeEditor textarea, #activeEditor select').forEach(el => {
+            el.oninput = syncData;
+        });
+
+        ['themeSelect', 'mobileToggle', 'pWidth', 'pHeight', 'borderRadiusInput', 'statusTimeInput'].forEach(id => {
+            document.getElementById(id).oninput = render;
+        });
+
+        document.getElementById('avatarInput').onchange = (e) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const t = tweets.find(x => x.id === activeId);
+                t.avatar = ev.target.result;
+                render();
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        };
+
+        dom.list.addEventListener('dragover', e => {
+            e.preventDefault();
+            const afterElement = getDragAfterElement(dom.list, e.clientY);
+            const draggable = document.querySelector('.dragging');
+            if (afterElement == null) {
+                dom.list.appendChild(draggable);
+            } else {
+                dom.list.insertBefore(draggable, afterElement);
+            }
+        });
+
+        dom.list.addEventListener('drop', () => {
+            const currentItems = [...dom.list.querySelectorAll('.tweet-item')];
+            const sortedTweets = currentItems.map(item => {
+                const id = Number(item.dataset.id);
+                return tweets.find(t => t.id === id);
+            }).filter(t => t);
+            
+            if(sortedTweets.length === tweets.length) {
+                tweets = sortedTweets;
+            }
+            render();
+        });
+
+        function getDragAfterElement(container, y) {
+            const draggableElements = [...container.querySelectorAll('.tweet-item:not(.dragging)')];
+            return draggableElements.reduce((closest, child) => {
+                const box = child.getBoundingClientRect();
+                const offset = y - box.top - box.height / 2;
+                if (offset < 0 && offset > closest.offset) {
+                    return { offset: offset, element: child };
+                } else {
+                    return closest;
+                }
+            }, { offset: Number.NEGATIVE_INFINITY }).element;
+        }
+
+        updateEditor();
+        render();
+    </script>
+</body>
+</html>
