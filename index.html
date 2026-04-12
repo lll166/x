@@ -35,7 +35,7 @@
             overflow: hidden;
         }
 
-               .editor-panel {
+        .editor-panel {
             width: 400px;
             background: var(--panel-bg);
             color: var(--panel-text);
@@ -87,7 +87,7 @@
             border-radius: 25px; font-weight: bold; cursor: pointer; margin-top: 15px; font-size: 15px; transition: 0.3s;
         }
 
-             .preview-area {
+        .preview-area {
             flex: 1;
             display: flex;
             justify-content: center;
@@ -173,50 +173,87 @@
         .replying-to a { color: var(--x-blue); text-decoration: none; }
 
         .content { margin-top: 6px; font-size: 16px; line-height: 1.5; white-space: pre-wrap; word-wrap: break-word; }
+        
+        /* ========================================= */
+        /* --- 配图网格系统 (X Twitter 风格严格重构) --- */
+        /* ========================================= */
+        .tweet-media {
+            margin-top: 12px;
+        }
+        .img-wrapper {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+        .img-wrapper img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        /* 1张图：按原始比例显示，带最大高度限制 */
+        .grid-1 {
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid var(--x-border);
+            max-height: 500px;
+        }
+        .grid-1 .img-wrapper img {
+            max-height: 500px;
+            height: auto; 
+        }
+
+        /* 2-4张图：强制锁定 16:9 画幅 */
+        .grid-2, .grid-3, .grid-4 {
+            display: grid;
+            gap: 2px;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 1px solid var(--x-border);
+            aspect-ratio: 16 / 9; 
+        }
+        
+        /* 2张图：左右平分 */
+        .grid-2 { grid-template-columns: 1fr 1fr; }
+
+        /* 3张图：左边一整张，右边两张上下堆叠 */
+        .grid-3 { 
+            grid-template-columns: 1fr 1fr; 
+            grid-template-rows: 1fr 1fr; 
+        }
+        .grid-3 .img-wrapper:nth-child(1) { grid-column: 1 / 2; grid-row: 1 / 3; }
+        .grid-3 .img-wrapper:nth-child(2) { grid-column: 2 / 3; grid-row: 1 / 2; }
+        .grid-3 .img-wrapper:nth-child(3) { grid-column: 2 / 3; grid-row: 2 / 3; }
+
+        /* 4张图：标准的 2x2 四宫格 */
+        .grid-4 { 
+            grid-template-columns: 1fr 1fr; 
+            grid-template-rows: 1fr 1fr; 
+        }
+        /* ========================================= */
+
         .post-time { margin-top: 15px; color: var(--x-gray); font-size: 14px; padding-bottom: 15px; }
         .stats { display: flex; flex-wrap: wrap; gap: 15px; padding: 15px 0; border-top: 1px solid var(--x-border); font-size: 14px; color: var(--x-gray); }
         .stats b { color: var(--x-text); }
 
         .dragging { opacity: 0.5; background: #e0e0e0; }
 
-              @media (max-width: 768px) {
-            body {
-                display: block; 
-                height: auto;
-                overflow-y: auto;
-            }
-            .editor-panel {
-                width: 100%;
-                height: auto;
-                max-height: none;
-                box-sizing: border-box;
-                border-bottom: 2px solid #ccc;
-                position: relative;
-                z-index: 10;
-            }
-            .preview-area {
-                width: 100%;
-                min-height: 100vh;
-                padding: 20px 10px;
-                box-sizing: border-box;
-                align-items: flex-start; 
-                overflow: visible;
-            }
-            .phone-wrapper {
-                max-width: 100%; 
-                box-sizing: border-box;
-            }
-            .tweet-card {
-                width: 100% !important; 
-                box-sizing: border-box;
-            }
-            .btn-add, .btn-export {
-                padding: 15px; 
-                font-size: 16px;
-            }
-            .dynamic-island {
-                transform: translateX(-50%) scale(0.9); 
-            }
+        /* 编辑器内图片预览与排序 */
+        .img-preview-container { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+        .img-preview-item { width: 60px; height: 60px; border-radius: 8px; position: relative; cursor: move; border: 1px solid #ddd; }
+        .img-preview-item img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+        .img-preview-item .del-btn { position: absolute; top: -6px; right: -6px; background: #ef4444; color: white; border-radius: 50%; width: 20px; height: 20px; font-size: 12px; display: flex; align-items: center; justify-content: center; cursor: pointer; border: none; padding: 0; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        .img-preview-item.dragging-img { opacity: 0.5; transform: scale(0.95); }
+
+        @media (max-width: 768px) {
+            body { display: block; height: auto; overflow-y: auto; }
+            .editor-panel { width: 100%; height: auto; max-height: none; box-sizing: border-box; border-bottom: 2px solid #ccc; position: relative; z-index: 10; }
+            .preview-area { width: 100%; min-height: 100vh; padding: 20px 10px; box-sizing: border-box; align-items: flex-start; overflow: visible; }
+            .phone-wrapper { max-width: 100%; box-sizing: border-box; }
+            .tweet-card { width: 100% !important; box-sizing: border-box; }
+            .btn-add, .btn-export { padding: 15px; font-size: 16px; }
+            .dynamic-island { transform: translateX(-50%) scale(0.9); }
         }
     </style>
 </head>
@@ -230,8 +267,10 @@
             <div class="input-group">
                 <label>主题模式</label>
                 <select id="themeSelect">
-                    <option value="light">浅色模式</option>
+                    <option value="light" selected>浅色模式</option>
                     <option value="dark">深色模式</option>
+                    
+                    
                 </select>
             </div>
             <div class="input-group">
@@ -272,7 +311,7 @@
                 </div>
                 <div class="input-group">
                     <label>更换头像</label>
-                    <input type="file" id="avatarInput">
+                    <input type="file" id="avatarInput" accept="image/*">
                 </div>
             </div>
             
@@ -285,6 +324,13 @@
             <div class="input-group"><label>用户名 (@)</label><input type="text" id="editHandle"></div>
             
             <div class="input-group"><label>正文内容</label><textarea id="editContent" rows="3"></textarea></div>
+            
+            <div class="input-group">
+                <label>上传配图 (最多4张，可拖拽缩略图排序)</label>
+                <input type="file" id="imagesInput" multiple accept="image/*">
+                <div class="img-preview-container" id="imgPreviewContainer"></div>
+            </div>
+
             <div class="input-group"><label>发布时间</label><input type="datetime-local" id="editTime"></div>
             
             <div class="input-group"><label>互动数据 (转发/喜欢/书签/查看)</label>
@@ -330,7 +376,6 @@
             return `${ampm}${displayHours}:${minutes} · ${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
         }
 
-        // --- 数据模型 ---
         let tweets = [
             {
                 id: Date.now(),
@@ -339,6 +384,7 @@
                 handle: "eitaku",
                 content: "请随意发挥✨",
                 avatar: "https://img.heliar.top/file/1775577116923_3-27_压扁番茄.png",
+                images: [], 
                 verified: "yes",
                 time: getNowString(),
                 rt: "1.2k", like: "8.5k", book: "420", view: "100k"
@@ -368,7 +414,6 @@
                 document.body.classList.remove('is-mobile');
             }
 
-            
             dom.list.innerHTML = '';
             tweets.forEach((t, index) => {
                 const isReply = t.isReply && index > 0;
@@ -379,11 +424,15 @@
                 
                 const prefixHtml = isReply ? `<span style="color:#1d9bf0; font-weight:bold; margin-right:4px;">↳</span>` : '';
                 const styleIndent = isReply ? `margin-left: 12px;` : '';
+                const imgIcon = t.images && t.images.length > 0 ? ` 🖼️(${t.images.length})` : '';
                 
-                item.innerHTML = `<span style="${styleIndent}">${prefixHtml}${index + 1}. ${t.name} (@${t.handle})</span>`;
+                item.innerHTML = `<span style="${styleIndent}">${prefixHtml}${index + 1}. ${t.name} (@${t.handle})${imgIcon}</span>`;
                 item.onclick = () => { activeId = t.id; updateEditor(); render(); };
                 
-                item.addEventListener('dragstart', () => item.classList.add('dragging'));
+                item.addEventListener('dragstart', (e) => {
+                    if (e.target.classList.contains('img-preview-item')) return;
+                    item.classList.add('dragging');
+                });
                 item.addEventListener('dragend', () => item.classList.remove('dragging'));
                 dom.list.appendChild(item);
             });
@@ -397,7 +446,6 @@
                 dom.frame.style.display = 'block';
             }
 
-            // 渲染右侧预览区
             container.innerHTML = '';
             tweets.forEach((t, index) => {
                 const isReply = t.isReply && index > 0;
@@ -407,13 +455,22 @@
                 const card = document.createElement('div');
                 card.className = `tweet-card ${dom.theme.value === 'light' ? 'light-theme' : ''}`;
                 
-                if (hasReplyBelow) {
-                    card.style.borderBottom = 'none';
-                }
+                if (hasReplyBelow) card.style.borderBottom = 'none';
 
                 let replyingToHtml = '';
                 if (isReply && prevTweet) {
                     replyingToHtml = `<div class="replying-to">回复 <a href="#">@${prevTweet.handle}</a></div>`;
+                }
+
+                           let mediaHtml = '';
+                if (t.images && t.images.length > 0) {
+                    const count = Math.min(t.images.length, 4);
+                    mediaHtml = `<div class="tweet-media grid-${count}">`;
+                    for(let i=0; i<count; i++) {
+                        // 使用 .img-wrapper 容器包裹，锁定图片占位和裁剪
+                        mediaHtml += `<div class="img-wrapper"><img src="${t.images[i]}"></div>`;
+                    }
+                    mediaHtml += `</div>`;
                 }
 
                 card.innerHTML = `
@@ -432,6 +489,7 @@
                             </div>
                             ${replyingToHtml}
                             <div class="content">${t.content}</div>
+                            ${mediaHtml}
                             <div class="post-time">${formatXTime(t.time)}</div>
                             <div class="stats">
                                 <span><b>${t.rt}</b> 转发</span>
@@ -446,6 +504,50 @@
             });
         }
 
+        function updateImagesPreview() {
+            const t = tweets.find(x => x.id === activeId);
+            const container = document.getElementById('imgPreviewContainer');
+            container.innerHTML = '';
+            if(!t || !t.images) return;
+            
+            t.images.forEach((imgSrc, idx) => {
+                const div = document.createElement('div');
+                div.className = 'img-preview-item';
+                div.draggable = true;
+                div.innerHTML = `<img src="${imgSrc}"><button class="del-btn" onclick="deleteImage(${idx})">×</button>`;
+                
+                div.addEventListener('dragstart', e => {
+                    e.dataTransfer.setData('imgIndex', idx);
+                    e.stopPropagation(); 
+                    div.classList.add('dragging-img');
+                });
+                div.addEventListener('dragend', () => div.classList.remove('dragging-img'));
+                div.addEventListener('dragover', e => e.preventDefault());
+                div.addEventListener('drop', e => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const fromIdx = e.dataTransfer.getData('imgIndex');
+                    const toIdx = idx;
+                    if(fromIdx !== "" && fromIdx != toIdx) {
+                        const movedImg = t.images.splice(fromIdx, 1)[0];
+                        t.images.splice(toIdx, 0, movedImg);
+                        updateImagesPreview();
+                        render();
+                    }
+                });
+                container.appendChild(div);
+            });
+        }
+
+        window.deleteImage = function(idx) {
+            const t = tweets.find(x => x.id === activeId);
+            if(t && t.images) {
+                t.images.splice(idx, 1);
+                updateImagesPreview();
+                render();
+            }
+        };
+
         function updateEditor() {
             const t = tweets.find(x => x.id === activeId);
             if(!t) return;
@@ -459,6 +561,8 @@
             document.getElementById('editView').value = t.view;
             document.getElementById('verifySelect').value = t.verified;
             document.getElementById('editTime').value = t.time;
+            
+            updateImagesPreview(); 
         }
 
         function syncData() {
@@ -484,6 +588,7 @@
                 name: "新用户",
                 handle: "username",
                 content: "新推文内容...",
+                images: [], 
                 avatar: "https://abs.twimg.com/sticky/default_profile_images/default_profile_400x400.png",
                 verified: "no",
                 time: getNowString(),
@@ -509,7 +614,7 @@
                 backgroundColor: dom.theme.value === 'light' ? '#ffffff' : '#000000',
                 scale: 2,
                 useCORS: true,
-                scrollY: 0, // 移动端生成图片时防止受到滑动距离影响
+                scrollY: 0, 
                 borderRadius: dom.mobile.checked ? parseInt(dom.radius.value) : 0
             }).then(canvas => {
                 const link = document.createElement('a');
@@ -519,13 +624,38 @@
             });
         }
 
-        document.querySelectorAll('#activeEditor input, #activeEditor textarea, #activeEditor select').forEach(el => {
+        document.querySelectorAll('#activeEditor input:not([type="file"]), #activeEditor textarea, #activeEditor select').forEach(el => {
             el.oninput = syncData;
         });
 
         ['themeSelect', 'mobileToggle', 'pWidth', 'pHeight', 'borderRadiusInput', 'statusTimeInput'].forEach(id => {
             document.getElementById(id).oninput = render;
         });
+
+        document.getElementById('imagesInput').onchange = (e) => {
+            const t = tweets.find(x => x.id === activeId);
+            if(!t) return;
+            if(!t.images) t.images = [];
+            
+            const files = Array.from(e.target.files);
+            const remain = 4 - t.images.length;
+            const toProcess = files.slice(0, remain);
+            
+            if(files.length > remain) {
+                alert('每条帖子最多只能上传4张图片❤');
+            }
+            
+            toProcess.forEach(file => {
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    t.images.push(ev.target.result);
+                    updateImagesPreview();
+                    render();
+                };
+                reader.readAsDataURL(file);
+            });
+            e.target.value = ''; 
+        };
 
         document.getElementById('avatarInput').onchange = (e) => {
             const reader = new FileReader();
@@ -539,16 +669,21 @@
 
         dom.list.addEventListener('dragover', e => {
             e.preventDefault();
+            const draggingEl = document.querySelector('.tweet-item.dragging');
+            if(!draggingEl) return; 
+            
             const afterElement = getDragAfterElement(dom.list, e.clientY);
-            const draggable = document.querySelector('.dragging');
             if (afterElement == null) {
-                dom.list.appendChild(draggable);
+                dom.list.appendChild(draggingEl);
             } else {
-                dom.list.insertBefore(draggable, afterElement);
+                dom.list.insertBefore(draggingEl, afterElement);
             }
         });
 
-        dom.list.addEventListener('drop', () => {
+        dom.list.addEventListener('drop', e => {
+            const draggingEl = document.querySelector('.tweet-item.dragging');
+            if(!draggingEl) return;
+            
             const currentItems = [...dom.list.querySelectorAll('.tweet-item')];
             const sortedTweets = currentItems.map(item => {
                 const id = Number(item.dataset.id);
